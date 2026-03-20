@@ -4,24 +4,29 @@ import { Ad402Config, AdData, QueueInfo, Ad402Error } from '../types';
  * Create a default Ad402 configuration
  */
 export const createDefaultConfig = (websiteId: string, walletAddress: string, overrides?: Partial<Ad402Config>): Ad402Config => {
+  const resolvedWalletAddress = overrides?.walletAddress ?? walletAddress;
+
   return {
-    websiteId,
-    walletAddress,
+    websiteId: overrides?.websiteId ?? websiteId,
+    walletAddress: resolvedWalletAddress,
     apiBaseUrl: 'https://ad402.io',
+    ...overrides,
     theme: {
       primaryColor: '#000000',
       backgroundColor: '#ffffff',
       textColor: '#000000',
       borderColor: '#e5e5e5',
       fontFamily: 'JetBrains Mono, monospace',
-      borderRadius: 0
+      borderRadius: 0,
+      ...(overrides?.theme || {})
     },
     payment: {
       networks: ['polygon'],
       defaultNetwork: 'polygon',
-      recipientAddress: walletAddress
-    },
-    ...overrides
+      recipientAddress: resolvedWalletAddress,
+      ...(overrides?.payment || {}),
+      recipientAddress: overrides?.payment?.recipientAddress ?? resolvedWalletAddress
+    }
   };
 };
 

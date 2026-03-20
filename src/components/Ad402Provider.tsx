@@ -1,7 +1,8 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { Ad402Config, Ad402ContextType, Ad402Error } from '../types';
+import React, { createContext, useContext, useMemo } from 'react';
+import { Ad402Config, Ad402ContextType } from '../types';
+import { createDefaultConfig, validateConfig } from '../utils';
 
 // Create the context
 const Ad402Context = createContext<Ad402ContextType | null>(null);
@@ -11,57 +12,12 @@ export const Ad402Provider: React.FC<{
   config: Ad402Config;
   children: React.ReactNode;
 }> = ({ config, children }) => {
-  const [error, setError] = useState<Ad402Error | null>(null);
+  const defaultConfig = useMemo(
+    () => createDefaultConfig(config.websiteId, config.walletAddress, config),
+    [config]
+  );
 
-  // Validate configuration
-  useEffect(() => {
-    if (!config.websiteId) {
-      setError({
-        code: 'MISSING_WEBSITE_ID',
-        message: 'websiteId is required in Ad402Config'
-      });
-      return;
-    }
-
-    if (!config.walletAddress) {
-      setError({
-        code: 'MISSING_WALLET_ADDRESS',
-        message: 'walletAddress is required in Ad402Config'
-      });
-      return;
-    }
-
-    // Basic wallet address validation (Ethereum address format)
-    if (!/^0x[a-fA-F0-9]{40}$/.test(config.walletAddress)) {
-      setError({
-        code: 'INVALID_WALLET_ADDRESS',
-        message: 'walletAddress must be a valid Ethereum address (0x...)'
-      });
-      return;
-    }
-
-    // Reset error if config is valid
-    setError(null);
-  }, [config]);
-
-  // Default configuration values
-  const defaultConfig: Ad402Config = {
-    apiBaseUrl: 'https://ad402.io',
-    theme: {
-      primaryColor: '#000000',
-      backgroundColor: '#ffffff',
-      textColor: '#000000',
-      borderColor: '#e5e5e5',
-      fontFamily: 'JetBrains Mono, monospace',
-      borderRadius: 0
-    },
-    payment: {
-      networks: ['polygon'],
-      defaultNetwork: 'polygon',
-      recipientAddress: config.walletAddress // Use the provided wallet address
-    },
-    ...config
-  };
+  const configErrors = useMemo(() => validateConfig(defaultConfig), [defaultConfig]);
 
   const contextValue: Ad402ContextType = {
     config: defaultConfig,
@@ -69,7 +25,7 @@ export const Ad402Provider: React.FC<{
   };
 
   // If there's a configuration error, show it
-  if (error) {
+  if (configErrors.length > 0) {
     return (
       <div style={{
         padding: '16px',
@@ -80,7 +36,14 @@ export const Ad402Provider: React.FC<{
         fontSize: '14px',
         color: '#c00'
       }}>
-        <strong>Ad402 Configuration Error:</strong> {error.message}
+        <strong>Ad402 Configuration Error:</strong>
+        <ul style={{ margin: '8px 0 0 16px', padding: 0 }}>
+          {configErrors.map((configError, index) => (
+            <li key={`${configError.code || 'CONFIG_ERROR'}-${index}`}>
+              {configError.message}
+            </li>
+          ))}
+        </ul>
       </div>
     );
   }
