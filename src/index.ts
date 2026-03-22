@@ -42,3 +42,7 @@ export {
 
 // Default export
 export { Ad402Provider as default } from './components/Ad402Provider';
+
+// Hook exports
+export { useAd402Slot } from './hooks/useAd402Slot';
+export type { UseAd402SlotOptions } from './hooks/useAd402Slot';
