@@ -65,16 +65,13 @@ export const validateConfig = (config: Ad402Config): Ad402Error[] => {
     errors.push({
       type: 'UNKNOWN_ERROR',
       code: 'INVALID_PRIMARY_COLOR',
-      message: 'primaryColor must be a valid hex color'
+      message: 'primaryColor must be a hex color'
     });
   }
 
   return errors;
 };
 
-/**
- * Check if a URL is valid
- */
 export const isValidUrl = (url: string): boolean => {
   try {
     new URL(url);
@@ -84,55 +81,33 @@ export const isValidUrl = (url: string): boolean => {
   }
 };
 
-/**
- * Check if a color is valid
- */
 export const isValidColor = (color: string): boolean => {
   return /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/.test(color);
 };
 
-/**
- * Check if a wallet address is valid (Ethereum format)
- */
 export const isValidWalletAddress = (address: string): boolean => {
   return /^0x[a-fA-F0-9]{40}$/.test(address);
 };
 
-/**
- * Format price for display
- */
 export const formatPrice = (price: string, currency: string = 'USDC'): string => {
   const numPrice = parseFloat(price);
   if (isNaN(numPrice)) return price;
-
-  if (numPrice < 0.01) {
-    return `${price} ${currency}`;
-  }
-
+  if (numPrice < 0.01) return `${price} ${currency}`;
   return `${numPrice.toFixed(2)} ${currency}`;
 };
 
-/**
- * Format time remaining
- */
 export const formatTimeRemaining = (expiresAt: number): string => {
   const now = Date.now();
   const remaining = expiresAt - now;
-
   if (remaining <= 0) return 'Expired';
-
   const minutes = Math.floor(remaining / (1000 * 60));
   const hours = Math.floor(minutes / 60);
   const days = Math.floor(hours / 24);
-
   if (days > 0) return `${days}d ${hours % 24}h`;
   if (hours > 0) return `${hours}h ${minutes % 60}m`;
   return `${minutes}m`;
 };
 
-/**
- * Generate checkout URL
- */
 export const generateCheckoutUrl = (
   slotId: string,
   price: string,
@@ -142,21 +117,10 @@ export const generateCheckoutUrl = (
   apiBaseUrl: string = 'https://ad402.io',
   additionalParams?: Record<string, string>
 ): string => {
-  const params = new URLSearchParams({
-    slotId,
-    price,
-    size,
-    websiteId,
-    walletAddress,
-    ...additionalParams
-  });
-
+  const params = new URLSearchParams({ slotId, price, size, websiteId, walletAddress, ...additionalParams });
   return `${apiBaseUrl}/checkout?${params.toString()}`;
 };
 
-/**
- * Generate upload URL
- */
 export const generateUploadUrl = (
   slotId: string,
   price: string,
@@ -166,53 +130,22 @@ export const generateUploadUrl = (
   apiBaseUrl: string = 'https://ad402.io',
   additionalParams?: Record<string, string>
 ): string => {
-  const params = new URLSearchParams({
-    slotId,
-    price,
-    size,
-    websiteId,
-    walletAddress,
-    ...additionalParams
-  });
-
+  const params = new URLSearchParams({ slotId, price, size, websiteId, walletAddress, ...additionalParams });
   return `${apiBaseUrl}/upload?${params.toString()}`;
 };
 
-/**
- * Fetch ad data from API
- */
-export const fetchAdData = async (
-  slotId: string,
-  apiBaseUrl: string = 'https://ad402.io'
-): Promise<AdData> => {
+export const fetchAdData = async (slotId: string, apiBaseUrl: string = 'https://ad402.io'): Promise<AdData> => {
   const response = await fetch(`${apiBaseUrl}/api/ads/${slotId}`);
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch ad data: ${response.status}`);
-  }
-
+  if (!response.ok) throw new Error(`Failed to fetch ad data: ${response.status}`);
   return response.json();
 };
 
-/**
- * Fetch queue info from API
- */
-export const fetchQueueInfo = async (
-  slotId: string,
-  apiBaseUrl: string = 'https://ad402.io'
-): Promise<QueueInfo> => {
+export const fetchQueueInfo = async (slotId: string, apiBaseUrl: string = 'https://ad402.io'): Promise<QueueInfo> => {
   const response = await fetch(`${apiBaseUrl}/api/queue-info/${slotId}`);
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch queue info: ${response.status}`);
-  }
-
+  if (!response.ok) throw new Error(`Failed to fetch queue info: ${response.status}`);
   return response.json();
 };
 
-/**
- * Create a custom hook for ad data
- */
 export const createAdDataHook = (slotId: string, apiBaseUrl: string = 'https://ad402.io') => {
   return {
     fetchAdData: () => fetchAdData(slotId, apiBaseUrl),
@@ -220,38 +153,21 @@ export const createAdDataHook = (slotId: string, apiBaseUrl: string = 'https://a
   };
 };
 
-/**
- * Generate unique slot ID
- */
 export const generateSlotId = (prefix: string = 'slot'): string => {
   const timestamp = Date.now();
   const random = Math.random().toString(36).substring(2, 8);
   return `${prefix}-${timestamp}-${random}`;
 };
 
-/**
- * Parse slot configuration from URL parameters
- */
 export const parseSlotConfigFromUrl = (): Partial<Ad402Config> => {
   if (typeof window === 'undefined') return {};
-
   const params = new URLSearchParams(window.location.search);
   const config: Partial<Ad402Config> = {};
-
-  if (params.get('websiteId')) {
-    config.websiteId = params.get('websiteId')!;
-  }
-
-  if (params.get('apiBaseUrl')) {
-    config.apiBaseUrl = params.get('apiBaseUrl')!;
-  }
-
+  if (params.get('websiteId')) config.websiteId = params.get('websiteId')!;
+  if (params.get('apiBaseUrl')) config.apiBaseUrl = params.get('apiBaseUrl')!;
   return config;
 };
 
-/**
- * Track ad events
- */
 export const trackAdEvent = (
   event: 'view' | 'click' | 'error',
   slotId: string,
@@ -259,13 +175,9 @@ export const trackAdEvent = (
   additionalData?: Record<string, any>
 ): void => {
   if (typeof window === 'undefined') return;
-
-  // Send to analytics endpoint
   fetch('https://ad402.io/api/analytics', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       event,
       slotId,
@@ -275,13 +187,12 @@ export const trackAdEvent = (
       url: window.location.href,
       ...additionalData
     })
-  }).catch(error => {
-    console.warn('Failed to track ad event:', error);
-  });
+  }).catch(error => console.warn('Failed to track ad event:', error));
 };
 
 /**
- * Execute an async function with exponential backoff retries.
+ * Execute an async function with advanced exponential backoff and jitter.
+ * Improved version to prevent "Thundering Herd" problem on the API.
  */
 export const retryAsync = async <T>(
   fn: () => Promise<T>,
@@ -298,14 +209,9 @@ export const retryAsync = async <T>(
     delay = 500,
     factor = 2,
     retryOn = (error: any) => {
-      // Don't retry if aborted
       if (error?.name === 'AbortError') return false;
-
-      // Stop on 4xx client errors, retry on 5xx or network errors
       if (error && error.status && typeof error.status === 'number') {
-        if (error.status >= 400 && error.status < 500) {
-          return false;
-        }
+        if (error.status >= 400 && error.status < 500) return false;
       }
       return true;
     },
@@ -316,20 +222,16 @@ export const retryAsync = async <T>(
   let currentDelay = delay;
 
   while (currentAttempt <= retries) {
-    if (signal?.aborted) {
-      throw new DOMException('Aborted', 'AbortError');
-    }
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
 
     try {
       return await fn();
     } catch (error) {
-      if (currentAttempt === retries || !retryOn(error)) {
-        throw error;
-      }
+      if (currentAttempt === retries || !retryOn(error)) throw error;
 
       currentAttempt++;
 
-      // Wait for currentDelay, but listen to abort signal
+      // Wait for currentDelay with AbortSignal support
       await new Promise<void>((resolve, reject) => {
         const timeout = setTimeout(() => {
           cleanup();
@@ -343,18 +245,19 @@ export const retryAsync = async <T>(
         };
 
         const cleanup = () => {
-          if (signal) {
-            signal.removeEventListener('abort', onAbort);
-          }
+          if (signal) signal.removeEventListener('abort', onAbort);
         };
 
-        if (signal) {
-          signal.addEventListener('abort', onAbort);
-        }
+        if (signal) signal.addEventListener('abort', onAbort);
       });
 
-      // Exponentially increase delay
-      currentDelay *= factor;
+      /**
+       * TECHNICAL IMPROVEMENT: Full Jitter Strategy
+       * Instead of simple deterministic backoff (delay * factor), we add a random jitter.
+       * This spreads out the retry load and prevents synchronized bursts to the server.
+       */
+      const jitter = Math.random() * 0.2 * currentDelay; // Add up to 20% random variance
+      currentDelay = (currentDelay * factor) + jitter;
     }
   }
 
