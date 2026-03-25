@@ -49,7 +49,7 @@ export const validateConfig = (config: Ad402Config): Ad402Error[] => {
     errors.push({
       type: 'UNKNOWN_ERROR',
       code: 'INVALID_WALLET_ADDRESS',
-      message: 'walletAddress must be a valid Ethereum address (0x...)'
+      message: 'walletAddress must be a valid Ethereum (0x...) or Stellar (G...) address'
     });
   }
 
@@ -92,9 +92,27 @@ export const isValidColor = (color: string): boolean => {
 };
 
 /**
- * Check if a wallet address is valid (Ethereum format)
+ * Check if a wallet address is valid (Ethereum or Stellar format)
  */
 export const isValidWalletAddress = (address: string): boolean => {
+  // Ethereum: 0x followed by 40 hex characters
+  if (/^0x[a-fA-F0-9]{40}$/.test(address)) return true;
+  // Stellar StrKey public key: G + 55 Base32 chars [A-Z2-7]
+  if (/^G[A-Z2-7]{55}$/.test(address)) return true;
+  return false;
+};
+
+/**
+ * Check if an address is a Stellar StrKey public key
+ */
+export const isStellarAddress = (address: string): boolean => {
+  return /^G[A-Z2-7]{55}$/.test(address);
+};
+
+/**
+ * Check if an address is an Ethereum address
+ */
+export const isEthereumAddress = (address: string): boolean => {
   return /^0x[a-fA-F0-9]{40}$/.test(address);
 };
 
@@ -103,7 +121,10 @@ export const isValidWalletAddress = (address: string): boolean => {
  */
 export const formatPrice = (price: string, currency: string = 'USDC'): string => {
   const numPrice = parseFloat(price);
-  if (isNaN(numPrice)) return price;
+  if (isNaN(numPrice) || numPrice < 0) {
+    console.warn(`Invalid price value: ${price}. Price must be a positive number.`);
+    return `0.00 ${currency}`;
+  }
 
   if (numPrice < 0.01) {
     return `${price} ${currency}`;
@@ -256,12 +277,13 @@ export const trackAdEvent = (
   event: 'view' | 'click' | 'error',
   slotId: string,
   websiteId: string,
-  additionalData?: Record<string, any>
+  additionalData?: Record<string, any>,
+  apiBaseUrl: string = 'https://ad402.io'
 ): void => {
   if (typeof window === 'undefined') return;
 
   // Send to analytics endpoint
-  fetch('https://ad402.io/api/analytics', {
+  fetch(`${apiBaseUrl}/api/analytics`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json'

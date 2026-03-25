@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Ad402SlotProps, AdData, QueueInfo, Ad402Error } from '../types';
 import { useAd402Context } from './Ad402Provider';
-import { retryAsync } from '../utils';
+import { retryAsync, trackAdEvent } from '../utils';
 
 // Default slot dimensions
 const SLOT_DIMENSIONS = {
@@ -266,11 +266,24 @@ export const Ad402Slot: React.FC<Ad402SlotProps> = ({
   // Fetch queue info
   const fetchQueueInfo = useCallback(async () => {
     try {
-      const response = await fetch(`${apiBaseUrl}/api/queue-info/${slotId}`);
-      if (response.ok) {
-        const data = await response.json();
-        setQueueInfo(data);
-      }
+      const response = await retryAsync(
+        async () => {
+          const res = await fetch(`${apiBaseUrl}/api/queue-info/${slotId}`);
+          if (!res.ok) {
+            const err = new Error(`Failed to fetch queue info: ${res.status}`);
+            (err as any).status = res.status;
+            throw err;
+          }
+          return res;
+        },
+        {
+          retries: 2,
+          delay: 300,
+          factor: 2
+        }
+      );
+      const data = await response.json();
+      setQueueInfo(data);
     } catch (err) {
       console.warn('Failed to fetch queue info:', err);
     }
@@ -397,8 +410,9 @@ export const Ad402Slot: React.FC<Ad402SlotProps> = ({
               cursor: 'pointer'
             }}
             onClick={() => {
-              // Track ad click if needed
-              console.log(`Ad clicked: ${slotId}`);
+              // BUG FIX: trackAdEvent fires a POST to the analytics endpoint so
+              // click metrics are recorded server-side instead of being lost.
+              trackAdEvent('click', slotId, config.websiteId, undefined, apiBaseUrl);
             }}
             onError={() => {
               // If image fails to load, fall back to empty slot

@@ -31,11 +31,13 @@ export const Ad402Provider: React.FC<{
       return;
     }
 
-    // Basic wallet address validation (Ethereum address format)
-    if (!/^0x[a-fA-F0-9]{40}$/.test(config.walletAddress)) {
+    // Basic wallet address validation (Ethereum or Stellar format)
+    const isValidEth = /^0x[a-fA-F0-9]{40}$/.test(config.walletAddress);
+    const isValidStellar = /^G[A-Z2-7]{55}$/.test(config.walletAddress);
+    if (!isValidEth && !isValidStellar) {
       setError({
         code: 'INVALID_WALLET_ADDRESS',
-        message: 'walletAddress must be a valid Ethereum address (0x...)'
+        message: 'walletAddress must be a valid Ethereum (0x...) or Stellar (G...) address'
       });
       return;
     }

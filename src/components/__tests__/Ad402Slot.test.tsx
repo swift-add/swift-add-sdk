@@ -104,9 +104,11 @@ describe('Ad402Slot Error Handling', () => {
 
     it('should allow manual retry from error state', async () => {
         const error = new Error('Test API Error');
-        (utils.retryAsync as jest.Mock).mockRejectedValueOnce(error).mockResolvedValueOnce({
-            json: () => Promise.resolve({ hasAd: false })
-        });
+        // First call (fetchAdData) fails, second call (fetchQueueInfo) succeeds, third call (retry fetchAdData) succeeds
+        (utils.retryAsync as jest.Mock)
+            .mockRejectedValueOnce(error) // fetchAdData initial
+            .mockResolvedValueOnce({ json: () => Promise.resolve({ totalInQueue: 0, isAvailable: true }) }) // fetchQueueInfo initial
+            .mockResolvedValueOnce({ json: () => Promise.resolve({ hasAd: false }) }); // fetchAdData retry
 
         global.fetch = jest.fn(() =>
             Promise.resolve({
@@ -126,6 +128,51 @@ describe('Ad402Slot Error Handling', () => {
             fireEvent.click(retryButton);
         });
 
-        expect(utils.retryAsync).toHaveBeenCalledTimes(2);
+        // Now expects 3 calls: 1 fetchAdData initial (failed) + 1 fetchQueueInfo initial + 1 fetchAdData retry
+        expect(utils.retryAsync).toHaveBeenCalledTimes(3);
+    });
+});
+
+describe('Ad402Provider - Stellar wallet address support', () => {
+    it('should accept a valid Stellar public key (G... format)', () => {
+        const stellarConfig = {
+            websiteId: 'test-site-id',
+            walletAddress: 'GBXXX2A7J3WQVMZFVGC2YDSKLVLQOWFPVZAZP3P3DPO6PT6WMKZAE7FH',
+            apiBaseUrl: 'https://test-api.ad402.io',
+        };
+
+        const { container } = render(<Ad402Provider config={stellarConfig}><div>Test Content</div></Ad402Provider>);
+
+        // Should render the children, not an error banner
+        expect(screen.getByText('Test Content')).toBeInTheDocument();
+        expect(container.querySelector('[style*="backgroundColor: #fee"]')).not.toBeInTheDocument();
+    });
+
+    it('should still accept a valid Ethereum address (0x... format)', () => {
+        const ethConfig = {
+            websiteId: 'test-site-id',
+            walletAddress: '0x742d35Cc6634C0532925a3b8D4C9db96C4b4d8b6',
+            apiBaseUrl: 'https://test-api.ad402.io',
+        };
+
+        const { container } = render(<Ad402Provider config={ethConfig}><div>Test Content</div></Ad402Provider>);
+
+        // Should render the children, not an error banner
+        expect(screen.getByText('Test Content')).toBeInTheDocument();
+        expect(container.querySelector('[style*="backgroundColor: #fee"]')).not.toBeInTheDocument();
+    });
+
+    it('should reject an invalid address format', () => {
+        const invalidConfig = {
+            websiteId: 'test-site-id',
+            walletAddress: 'not-a-valid-address',
+            apiBaseUrl: 'https://test-api.ad402.io',
+        };
+
+        render(<Ad402Provider config={invalidConfig}><div>Test Content</div></Ad402Provider>);
+
+        // Should render error message, not the children
+        expect(screen.queryByText('Test Content')).not.toBeInTheDocument();
+        expect(screen.getByText(/walletAddress must be a valid Ethereum \(0x\.\.\.\) or Stellar \(G\.\.\.\) address/)).toBeInTheDocument();
     });
 });

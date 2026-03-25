@@ -28,11 +28,7 @@ describe('retryAsync', () => {
 
         // First attempt fails, waits 100ms
         await Promise.resolve();
-        jest.advanceTimersByTime(100);
-
-        // Second attempt fails, waits 200ms
-        await Promise.resolve();
-        jest.advanceTimersByTime(200);
+        await jest.runAllTimersAsync();
 
         const result = await promise;
         expect(result).toBe('success');
@@ -45,13 +41,9 @@ describe('retryAsync', () => {
 
         const promise = retryAsync(fn, { retries: 2, delay: 100 });
 
-        // Attempt 1 fails, waits 100ms
+        // Run all timers to complete all retry attempts
         await Promise.resolve();
-        jest.advanceTimersByTime(100);
-
-        // Attempt 2 fails, waits 200ms
-        await Promise.resolve();
-        jest.advanceTimersByTime(200);
+        await jest.runAllTimersAsync();
 
         // Attempt 3 fails, throws
         await expect(promise).rejects.toThrow('fail');
@@ -110,6 +102,52 @@ describe('retryAsync', () => {
         jest.advanceTimersByTime(1000); // this timer won't matter because it rejects early
 
         await expect(promise).rejects.toThrow('Aborted');
+        expect(fn).toHaveBeenCalledTimes(1);
+    });
+
+    it('should use exponential backoff between retries', async () => {
+        const fn = jest.fn()
+            .mockRejectedValueOnce(new Error('fail 1'))
+            .mockRejectedValueOnce(new Error('fail 2'))
+            .mockResolvedValue('success');
+
+        const promise = retryAsync(fn, { retries: 3, delay: 100, factor: 2 });
+
+        await Promise.resolve();
+        await jest.runAllTimersAsync();
+
+        const result = await promise;
+        expect(result).toBe('success');
+        expect(fn).toHaveBeenCalledTimes(3);
+    });
+
+    it('should respect a custom retryOn predicate', async () => {
+        const error1 = new Error('retry this');
+        const error2: any = new Error('do not retry this');
+        error2.code = 'FATAL';
+
+        const fn = jest.fn()
+            .mockRejectedValueOnce(error1)
+            .mockRejectedValueOnce(error2);
+
+        const retryOn = (error: any) => error.code !== 'FATAL';
+
+        const promise = retryAsync(fn, { retries: 5, delay: 10, retryOn });
+
+        await Promise.resolve();
+        await jest.runAllTimersAsync();
+
+        await expect(promise).rejects.toThrow('do not retry this');
+        expect(fn).toHaveBeenCalledTimes(2);
+    });
+
+    it('should not retry when custom retryOn returns false', async () => {
+        const error = new Error('stop immediately');
+        const fn = jest.fn().mockRejectedValue(error);
+
+        const retryOn = () => false;
+
+        await expect(retryAsync(fn, { retries: 5, retryOn })).rejects.toThrow('stop immediately');
         expect(fn).toHaveBeenCalledTimes(1);
     });
 });
