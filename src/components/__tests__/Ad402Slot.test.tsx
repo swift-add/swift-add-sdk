@@ -51,13 +51,8 @@ describe('Ad402Slot Error Handling', () => {
     it('should render the loading state initially', () => {
         (utils.retryAsync as jest.Mock).mockImplementation(() => new Promise(() => { }));
 
-        // Mock queue info fetch as resolving empty queue
-        global.fetch = jest.fn(() =>
-            Promise.resolve({
-                ok: true,
-                json: () => Promise.resolve({ totalInQueue: 0, isAvailable: true }),
-            } as any)
-        );
+        // Keep queue info pending as well so the component stays in its initial loading state.
+        global.fetch = jest.fn(() => new Promise(() => { }));
 
         render(<TestWrapper><Ad402Slot slotId="slot-1" /></TestWrapper>);
 
