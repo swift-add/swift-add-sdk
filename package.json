@@ -12,6 +12,13 @@
     "build": "tsc",
     "dev": "tsc --watch",
     "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage --coverageReporters=text-lcov | coveralls",
+    "test:coverage:report": "jest --coverage --coverageReporters=html --coverageReporters=text",
+    "test:coverage:check": "jest --coverage --coverageReporters=text-summary",
+    "lint": "echo 'Linting not configured yet'",
+    "lint:fix": "echo 'Linting not configured yet'",
+    "type-check": "tsc --noEmit",
     "prepublishOnly": "npm run build"
   },
   "keywords": [
@@ -48,6 +55,7 @@
     "@types/react-dom": "^18.0.0",
     "jest": "^30.2.0",
     "jest-environment-jsdom": "^30.2.0",
+    "msw": "^2.0.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "ts-jest": "^29.4.6",

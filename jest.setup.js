@@ -1,5 +1,8 @@
 require('@testing-library/jest-dom');
 
+// Import MSW setup
+require('./src/test/setup/msw-setup');
+
 // Mock matchMedia if needed
 Object.defineProperty(window, 'matchMedia', {
     writable: true,
