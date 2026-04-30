@@ -28,6 +28,10 @@
   "exclude": [
     "node_modules",
     "dist",
-    "examples"
+    "examples",
+    "src/**/__tests__/**",
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx",
+    "jest.setup.js"
   ]
 }

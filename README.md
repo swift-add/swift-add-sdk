@@ -201,6 +201,66 @@ const advancedConfig = {
 
 ## 🔧 Hooks and Utilities
 
+### `useAd402Slot` — headless hook for custom slot UIs
+
+When you want to render an ad slot with your own UI (custom skeletons, animations,
+analytics overlays, etc.), use `useAd402Slot` instead of the visual `<Ad402Slot />`
+component. It encapsulates the same data-fetching, retry, abort, and queue-tracking
+logic and exposes them as a clean hook.
+
+```tsx
+'use client';
+import { useAd402Slot } from 'ad402-sdk';
+
+export function CustomSlot({ slotId }: { slotId: string }) {
+  const {
+    adData,
+    queueInfo,
+    isLoading,
+    error,
+    refresh,
+    purchase,
+    slotRef,
+  } = useAd402Slot({
+    slotId,
+    price: '1.00',
+    size: 'banner',
+    // optional retry / view-tracking knobs:
+    retries: 3,
+    retryDelayMs: 500,
+    retryFactor: 2,
+    trackViews: true,
+  });
+
+  if (isLoading) return <div>Loading…</div>;
+  if (error)     return <button onClick={refresh}>Retry — {error.message}</button>;
+
+  return (
+    <div ref={slotRef}>
+      {adData?.hasAd ? (
+        <img src={adData.contentUrl} alt="ad" />
+      ) : (
+        <button onClick={() => purchase()}>
+          Buy this slot ({queueInfo?.totalInQueue ?? 0} in queue)
+        </button>
+      )}
+    </div>
+  );
+}
+```
+
+**Why this hook exists:** the `UseAd402SlotReturn` type was already exported by the
+SDK, but no hook backed it. This closes that public-API gap.
+
+**Lifecycle guarantees:**
+
+| Concern | Behaviour |
+| --- | --- |
+| **Aborts** | The in-flight retry loop is aborted on unmount and on `slotId` change — no orphan network requests, no `setState on unmounted component` warning |
+| **Network status** | Listens for `offline` and surfaces `Ad402Error { type: 'NETWORK_ERROR', code: 'NETWORK_OFFLINE' }` |
+| **Viewability** | Optional — when `trackViews: true`, fires a single `trackAdEvent('view', …)` the first time the wrapping element (passed via `slotRef`) is at least 50% visible |
+| **Click tracking** | `purchase(bidAmount?)` fires `trackAdEvent('click', …)` before opening the checkout in a new tab |
+
 ### Using the Context
 
 ```tsx

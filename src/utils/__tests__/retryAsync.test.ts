@@ -26,13 +26,11 @@ describe('retryAsync', () => {
 
         const promise = retryAsync(fn, { retries: 3, delay: 100 });
 
-        // First attempt fails, waits 100ms
-        await Promise.resolve();
-        jest.advanceTimersByTime(100);
-
-        // Second attempt fails, waits 200ms
-        await Promise.resolve();
-        jest.advanceTimersByTime(200);
+        // Drain pending microtasks/timers between attempts (100ms, 200ms backoff).
+        // advanceTimersByTimeAsync flushes both fake timers AND queued microtasks,
+        // unlike the synchronous advanceTimersByTime.
+        await jest.advanceTimersByTimeAsync(100);
+        await jest.advanceTimersByTimeAsync(200);
 
         const result = await promise;
         expect(result).toBe('success');
@@ -45,16 +43,15 @@ describe('retryAsync', () => {
 
         const promise = retryAsync(fn, { retries: 2, delay: 100 });
 
-        // Attempt 1 fails, waits 100ms
-        await Promise.resolve();
-        jest.advanceTimersByTime(100);
+        // Attach an early rejection handler so Node doesn't flag the rejection
+        // as unhandled while we drain timers.
+        const settled = expect(promise).rejects.toThrow('fail');
 
-        // Attempt 2 fails, waits 200ms
-        await Promise.resolve();
-        jest.advanceTimersByTime(200);
+        // Two backoff windows: 100ms then 200ms (factor=2 default)
+        await jest.advanceTimersByTimeAsync(100);
+        await jest.advanceTimersByTimeAsync(200);
 
-        // Attempt 3 fails, throws
-        await expect(promise).rejects.toThrow('fail');
+        await settled;
         expect(fn).toHaveBeenCalledTimes(3);
     });
 
@@ -77,8 +74,7 @@ describe('retryAsync', () => {
             .mockResolvedValue('success');
 
         const promise = retryAsync(fn, { delay: 10 });
-        await Promise.resolve();
-        jest.advanceTimersByTime(10);
+        await jest.advanceTimersByTimeAsync(10);
 
         const result = await promise;
         expect(result).toBe('success');
@@ -102,14 +98,15 @@ describe('retryAsync', () => {
         const controller = new AbortController();
 
         const promise = retryAsync(fn, { retries: 5, delay: 1000, signal: controller.signal });
+        const settled = expect(promise).rejects.toThrow('Aborted');
 
-        // After first failure, while waiting, we abort it
+        // Let the first attempt run and enter the backoff wait
         await Promise.resolve();
+        await Promise.resolve();
+
         controller.abort();
 
-        jest.advanceTimersByTime(1000); // this timer won't matter because it rejects early
-
-        await expect(promise).rejects.toThrow('Aborted');
+        await settled;
         expect(fn).toHaveBeenCalledTimes(1);
     });
 });

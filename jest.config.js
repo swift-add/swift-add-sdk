@@ -2,9 +2,13 @@
 module.exports = {
     preset: 'ts-jest',
     testEnvironment: 'jest-environment-jsdom',
-    setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
+    setupFilesAfterEach: ['<rootDir>/jest.setup.js'],
+    // Only run tests from src/ — never from the compiled dist/ output.
+    // Without this, `npm test` after `npm run build` picks up the compiled
+    // .test.js files and fails with `Cannot use import statement outside a module`.
+    roots: ['<rootDir>/src'],
+    testPathIgnorePatterns: ['/node_modules/', '/dist/'],
     moduleNameMapper: {
-        // Handle module aliases (this will be automatically configured for you soon)
         '^@/(.*)$': '<rootDir>/src/$1',
         '^@components/(.*)$': '<rootDir>/src/components/$1',
     },
@@ -14,5 +18,5 @@ module.exports = {
                 jsx: 'react'
             },
         }],
-    }
+    },
 };
